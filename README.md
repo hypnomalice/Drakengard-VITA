@@ -1,109 +1,93 @@
-# Drakengard-PC
+# Drakengard-VITA
 
-[![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/cJaq36Skf3)
+A work-in-progress native **PlayStation Vita** port of **Drakengard** (PS2, USA, `SLUS-20732`),
+forked from [Berry-Wilson/Drakengard-PC](https://github.com/Berry-Wilson/Drakengard-PC) and built on
+[PS2Recomp](https://github.com/ran-j/PS2Recomp) with native PS Vita hardware backends:
 
-A work-in-progress native PC port of **Drakengard** (PS2, USA, SLUS-20732), built by
-statically recompiling the original game executable with
-[PS2Recomp](https://github.com/ran-j/PS2Recomp).
+- **[VitaGXM](https://github.com/hypnomalice/VitaGXM)** (MIT) — native `SceGxm` graphics backend
+- **[VitaGS](https://github.com/hypnomalice/VitaGS)** (MIT) — PlayStation 2 GS rasterizer on `VitaGXM`
+- **[VitaAudio](https://github.com/hypnomalice/VitaAudio)** (MIT) — NEON-mixed `SceAudioOut` streaming audio
+- **[VitaInput](https://github.com/hypnomalice/VitaInput)** (MIT) — native PS Vita pad / rear-touch L2/R2 input
+- **[VitaMedia](https://github.com/hypnomalice/VitaMedia)** (MIT) — zero-copy hardware `SceAvPlayer` H.264/AAC FMV playback
 
-This repository contains **no game data**. You need your own legally dumped copy of the game.
+> **No game data is included in this repository.** You must supply your own legally dumped copy of
+> **Drakengard (USA, `SLUS-20732`)**. All disc files, transcoded movies, and statically recompiled
+> ELF outputs are excluded from Git and generated locally from your own disc image.
+
+## Current Status (WIP)
+
+- Boots on real PlayStation Vita hardware (`DRKG00001`).
+- Hardware-accelerated FMV playback (`VitaMedia` / `SceAvPlayer`) with zero-copy `VGXM_TEX_YUV420P2_BT601`
+  GPU color conversion (`59.99 Hz` presentation, `29.97 fps` video cadence) and synced 48 kHz stereo
+  AAC audio through `VitaAudio`.
+- Clean `START`-to-skip transition from the opening FMV into the Title Screen (`PHYCONT` released cleanly).
+- Title Screen and in-game 3D `VitaGS` rendering / performance optimization is actively in progress.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `tools/` | ELF analysis, recomp config generation, VU0/VU1 microcode translation, source packing |
-| `tools/testing/` | Replay runs, frame comparison, GIF capture reader, profiler (see its README) |
-| `docs/` | Local notes, not committed. `python tools/check_settings.py --write` writes the options list there |
-| `input_recordings/` | Recorded pad input, replayed for testing. Local only, ignored by git |
-| `recomp/` | `recompile.txt`, the library functions to translate. PS2Recomp's config and function map are generated here from your disc |
-| `src/` | Game-specific runtime overrides (translated VU programs are generated here at build time) |
-| `launcher/` | Qt desktop launcher for the recompiled game (see its README) |
-| `external/` | Submodule: a fork of PS2Recomp, with Drakengard fixes |
+| `build-vita.sh` | VitaSDK CMake/Ninja build script producing `DrakengardVitaGXM.vpk` |
+| `tools/` | Disc extraction, ELF analysis, recompilation (`setup_game.py`), VU translation, and Vita FMV transcoding (`transcode_movies_vita.py`) |
+| `recomp/` | Recompilation configuration (`recompile.txt`); generated C++ output stays local and gitignored |
+| `src/` | Game-specific runtime overrides (generated VU programs stay local and gitignored) |
+| `external/PS2Recomp` | Submodule ([hypnomalice/PS2Recomp-Vita](https://github.com/hypnomalice/PS2Recomp-Vita), branch `vita-gxm`): `PS2Recomp` runtime with VitaGXM/VitaGS/VitaAudio/VitaInput/VitaMedia backends |
 
-## Playing (Windows)
+## Building for PS Vita
 
-Download the release zip, unzip it to a short path, and run `drakengard-launcher.exe`. It asks for your
-disc image and builds the game on your PC from it. See [launcher/README.md](launcher/README.md).
+### Prerequisites
 
-## Building (Windows)
+- A legally dumped **Drakengard (USA, `SLUS-20732`)** ISO
+- [VitaSDK](https://vitasdk.org/) (`VITASDK` environment variable set), CMake, Ninja, Python 3, and `ffmpeg` (for FMVs)
+- Sibling checkouts of the MIT Vita libraries next to this repo (or override via `VITAGXM_DIR`, `VITAGS_DIR`, `VITAAUDIO_DIR`, `VITAINPUT_DIR`, `VITAMEDIA_DIR`):
+  - `VitaGXM`, `VitaGS`, `VitaAudio`, `VitaInput`, `VitaMedia`
 
-1. Clone with the submodules:
+### Steps
+
+1. Clone with submodules:
+   ```bash
+   git clone --recursive https://github.com/hypnomalice/Drakengard-VITA.git
+   cd Drakengard-VITA
    ```
-   git clone --recursive https://github.com/Berry-Wilson/Drakengard-PC.git
+
+2. Extract your ISO and generate the recompiled C++ sources under `recomp/batched/` and `src/vu*_programs_*.cpp`:
+   ```bash
+   python tools/setup_game.py run --iso "path/to/Drakengard (USA).iso"
+   ```
+   *(If you only need the Vita build, you only need extraction + recompilation + VU translation to finish.)*
+
+3. Transcode FMV cutscenes into `SceAvPlayer`-compatible H.264/AAC `.mp4` files and compact subtitle-preserving `MOVIE0UC.BIN`/`MOVIE1UC.BIN` archives:
+   ```bash
+   python tools/transcode_movies_vita.py \
+       --iso "path/to/Drakengard (USA).iso" \
+       --out vita_movies \
+       --compact-archives
    ```
 
-2. Build the game with the same script the launcher runs. It downloads its own build tools
-   (llvm-mingw, CMake and Ninja) into `toolchain/`, so it needs only Python, extracts the disc to
-   `iso_extracted/` and builds into `external/PS2Recomp/out/build-game`:
+4. Build `DrakengardVitaGXM.vpk`:
+   ```bash
+   export VITASDK=/path/to/vitasdk
+   bash build-vita.sh
    ```
-   python tools/setup_game.py run --iso "path\to\Drakengard.iso"
-   ```
-   The runner ends up at `external/PS2Recomp/out/build-game/ps2xRuntime/ps2EntryRunner.exe`. Once you
-   have the launcher's icon (`launcher/res/drakengard.ico`, see [launcher/README.md](launcher/README.md)),
-   the game window gets the same icon.
-   Setup's last step needs the renderer from step 3: if it isn't there yet, build it and run setup
-   again, which skips the steps already done.
-3. Build the renderer, PCSX2's GS as `ps2x-gs.dll`, into the runner's `pcsx2-gs` folder
-   (`external/PS2Recomp/out/build-game/ps2xRuntime/pcsx2-gs`). It is built from a PCSX2 source tree; see
-   [external/PS2Recomp/ps2xRuntime/pcsx2-gs/README.md](external/PS2Recomp/ps2xRuntime/pcsx2-gs/README.md).
-   A release's `pcsx2-gs` folder at the top of the clone works too: setup copies it in. The release zip
-   has it built already (`tools/make_release.py` packs the one from this step).
-4. After changing the code, rebuild with `python tools/setup_game.py build`. The testing tools
-   ([tools/testing/README.md](tools/testing/README.md)) and the launcher use this build.
+   The VPK is written to `build-vita/ps2xRuntime/DrakengardVitaGXM.vpk`.
 
-## Options
+5. Install `DrakengardVitaGXM.vpk` on your PS Vita and copy your extracted game data to `ux0:data/drakengard/`:
+   - From `iso_extracted/`: `SLUS_207.32`, `SYSTEM.CNF`, `MODULES/`, `IMAGE.BIN`, `SNDIMGUC.BIN`, `FACEUC.BIN`, `VOICEUC.BIN`
+   - From `vita_movies/`: compact `MOVIE0UC.BIN`, `MOVIE1UC.BIN`, and `movies/*.mp4` → `ux0:data/drakengard/movies/`
 
-The launcher's tabs cover the common options. All of them, with their values and defaults, are in
-[tools/settings.json](tools/settings.json). Each is an environment variable; without the launcher, put
-`NAME=value` lines in `ps2x.ini` in the game's folder, for example:
+## Controls (PS Vita)
 
-```
-PS2X_ASPECT=16:9
-PS2X_PCSX2_UPSCALE=4
-```
-
-While playing: F1 shows PCSX2's statistics, F3 shows the game's speed (VSync/s, 60 is full speed), F5
-steps the internal resolution, F9 and F10 turn the volume down and up, F11 switches between full
-screen and a window, F12 saves a screenshot to `screenshots\` in the game's folder.
-
-Japanese voices: with your own Japanese disc (Drag-On Dragoon, SLPM-65266), the launcher's Game tab
-adds its voices, sound banks and movies, about 3.5 GB, and Voices picks them. The title screen then
-shows the DRAG-ON DRAGOON logo. Text and subtitles stay in the language you chose.
-
-Holding Tab, or both triggers on a controller, speeds the game up (2x by default; the launcher's
-Game tab offers 3x, 4x and unlimited) and shows `>>` in the top-left corner. The sound skips while
-it is held. Select is Backspace on the keyboard.
-
-F6 saves a save state, F8 loads it and F7 picks the slot (1 to 5). States are kept in `savestates\`
-beside the memory card. A state only loads in the build that made it, so after an update use the
-memory card. Saving waits for the end of a frame and gives up after two seconds if the game is busy,
-for example while a movie plays.
-
-Memory card saves are backed up by themselves to `mc0-backups\` beside the card: when the game
-starts and every 15 minutes, if the card has changed, keeping the newest 10.
-
-## Troubleshooting
-
-| Problem | What to do |
-| --- | --- |
-| The window opens but stays black, or the log says `PCSX2's GS did not start` | The renderer DLL, its DLLs or PCSX2's `resources` folder are missing from `pcsx2-gs\` next to the runner (build step 5). Try another graphics API with `PS2X_PCSX2_RENDERER=dx11`. |
-| The game runs below 60 VSync/s (F3 shows the counter in the top-left corner) | Lower the internal resolution with F5. Check the runner was built as Release. |
-| A movie stutters when it starts or ends | Movies switch to PCSX2's software renderer and back. |
-| Something on screen is stretched or misplaced in 16:9 | 16:9 is experimental. Press F12 and report it with the screenshot; 4:3 is unaffected. |
-| The game closes with no message | Look at `launch_console.log` in this folder, which the launcher writes, and for a `crash-*.txt` report in `iso_extracted`. |
-
-For checking a change, see [tools/testing/README.md](tools/testing/README.md).
+- Standard PS2 controller mapping via `VitaInput` (rear touch top-left/top-right mapped to `L2`/`R2`).
+- Hold **`L1 + R1 + START + SELECT`** simultaneously to exit cleanly to LiveArea.
 
 ## Credits
 
-- **Berry**: project author.
-- **[Claude](https://claude.com/claude-code)** (Anthropic): AI pair programmer. Claude helped write
-  and debug this project, including tooling, runtime fixes and repository setup.
-  Commits it worked on carry a `Co-Authored-By: Claude` trailer.
-- [PS2Recomp](https://github.com/ran-j/PS2Recomp) by ran-j and contributors.
-- [PCSX2](https://github.com/PCSX2/pcsx2) by the PCSX2 team: its GS draws the game.
+- **Berry-Wilson** — upstream [Drakengard-PC](https://github.com/Berry-Wilson/Drakengard-PC) author and Drakengard runtime fixes.
+- **ran-j & contributors** — [PS2Recomp](https://github.com/ran-j/PS2Recomp).
+- **hypnomalice** — PS Vita port, `VitaGXM`, `VitaGS`, `VitaAudio`, `VitaInput`, and `VitaMedia`.
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+This repository and its `PS2Recomp-Vita` submodule are licensed under the **GNU General Public License v3.0 (GPL-3.0)**, inherited from upstream `Drakengard-PC` and `PS2Recomp`. See [LICENSE](LICENSE).
+
+The external PS Vita libraries (`VitaGXM`, `VitaGS`, `VitaAudio`, `VitaInput`, `VitaMedia`) are independently licensed under the **MIT License** (GPL-3.0 compatible).

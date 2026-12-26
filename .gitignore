@@ -1,12 +1,19 @@
 # --- Game data (copyrighted; supply your own legally dumped ISO) ---
 iso/
 iso_extracted/
+vita_movies/
 SLES_52322/
 SLPM_65266/
+SLUS_207.32
+SLES_523.22
+SLPM_652.66
+SYSTEM.CNF
 unpacked/
 *.iso
 *.bin
 *.BIN
+*.pss
+*.PSS
 launcher/res/drakengard.ico
 
 # --- Code generated from the game's ELF (setup makes it again: tools/setup_game.py) ---
@@ -29,11 +36,17 @@ scratch_frames/
 
 # --- Build output ---
 build/
+build-host/
+build-vita/
 out/
 /toolchain/
 *.exe
 *.pdb
 *.obj
+*.vpk
+*.self
+*.velf
+*.sfo
 
 # --- Python / editor / OS ---
 __pycache__/

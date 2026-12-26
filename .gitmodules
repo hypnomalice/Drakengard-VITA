@@ -1,4 +1,4 @@
 [submodule "external/PS2Recomp"]
 	path = external/PS2Recomp
-	url = https://github.com/Berry-Wilson/PS2Recomp.git
-	branch = drakengard-boot-fixes
+	url = https://github.com/hypnomalice/PS2Recomp-Vita.git
+	branch = vita-gxm
